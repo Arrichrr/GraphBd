@@ -115,32 +115,43 @@ INSERT INTO BelongsTo ($from_id, $to_id, module_number, is_required) VALUES
 GO
 
 --5
-SELECT s.name AS StudentName, l1.title AS CurrentLesson, l2.title AS NextLesson
-FROM Student AS s, EnrolledIn AS ei, Lesson AS l1, NextLesson AS nl, Lesson AS l2
-WHERE MATCH(s-(ei)->l1-(nl)->l2)
-  AND l2.title = N'JOIN и связи';
+--1. "Студенты на уроках категории Database"
+SELECT 
+    s.id AS IdFirst, s.name AS First, CONCAT(N'ch', s.id) AS [first image name],
+    c.id AS IdSecond, c.title AS Second, CONCAT(N'course', c.id) AS [second image name],
+    l.title AS LessonTitle, ei.progress_percent AS Weight
+FROM dbo.Student AS s, dbo.EnrolledIn AS ei, dbo.Lesson AS l, dbo.BelongsTo AS bt, dbo.Course AS c
+WHERE MATCH(s-(ei)->l-(bt)->c) AND c.category = N'Database';
 
-SELECT s.name AS StudentName, l.title AS LessonTitle, c.title AS CourseTitle
-FROM Student AS s, EnrolledIn AS ei, Lesson AS l, BelongsTo AS bt, Course AS c
-WHERE MATCH(s-(ei)->l-(bt)->c)
-  AND c.title = N'SQL с нуля';
+--2. "Последовательные уроки (цепочка из 3 шагов)"
+SELECT 
+    l1.id AS IdFirst, l1.title AS First, CONCAT(N'lesson', l1.id) AS [first image name],
+    l2.id AS IdSecond, l2.title AS Second, CONCAT(N'lesson', l2.id) AS [second image name],
+    l3.title AS ThirdLesson, nl1.duration_min AS Duration
+FROM dbo.Lesson AS l1, dbo.NextLesson AS nl1, dbo.Lesson AS l2, dbo.NextLesson AS nl2, dbo.Lesson AS l3
+WHERE MATCH(l1-(nl1)->l2-(nl2)->l3) AND nl1.step_order <= 6;
 
-SELECT s.name AS StudentName, l1.title AS Step1, l2.title AS Step2, l3.title AS Step3, ei.progress_percent
-FROM Student AS s, EnrolledIn AS ei, Lesson AS l1, NextLesson AS nl1, Lesson AS l2, NextLesson AS nl2, Lesson AS l3
-WHERE MATCH(s-(ei)->l1-(nl1)->l2-(nl2)->l3)
-  AND ei.progress_percent > 80.0;
+--3. "Студенты с прогрессом >50% и их следующий урок"
+SELECT 
+    s.id AS IdFirst, s.name AS First, CONCAT(N'ch', s.id) AS [first image name],
+    l2.id AS IdSecond, l2.title AS Second, CONCAT(N'lesson', l2.id) AS [second image name],
+    l1.title AS CurrentLesson, ei.progress_percent AS Weight
+FROM dbo.Student AS s, dbo.EnrolledIn AS ei, dbo.Lesson AS l1, dbo.NextLesson AS nl, dbo.Lesson AS l2
+WHERE MATCH(s-(ei)->l1-(nl)->l2) AND ei.progress_percent > 50.0;
 
-SELECT l1.title AS StartLesson, l2.title AS NextLesson, c.title AS TargetCourse, bt.module_number
-FROM Lesson AS l1, NextLesson AS nl, Lesson AS l2, BelongsTo AS bt, Course AS c
-WHERE MATCH(l1-(nl)->l2-(bt)->c)
-  AND l1.title = N'Основы SELECT';
+SELECT 
+    c.id AS IdFirst, c.title AS First, CONCAT(N'Course', c.id) AS [first image name],
+    s.id AS IdSecond, s.name AS Second, CONCAT(N'Student', s.id) AS [second image name],
+    l.title AS LessonTitle, bt.module_number AS Module
+FROM dbo.Course AS c, dbo.BelongsTo AS bt, dbo.Lesson AS l, dbo.EnrolledIn AS ei, dbo.Student AS s
+WHERE MATCH(c<-(bt)-l<-(ei)-s) AND c.category = N'Data Science';
 
-SELECT s.name, l_curr.title AS CompletedLesson, l_next.title AS NextLesson, c.title AS CourseName
-FROM Student AS s, EnrolledIn AS ei1, Lesson AS l_curr, BelongsTo AS bt, Course AS c, EnrolledIn AS ei2, NextLesson AS nl, Lesson AS l_next
-WHERE MATCH(s-(ei1)->l_curr<-(bt)-c AND s-(ei2)->l_next AND l_curr-(nl)->l_next)
-  AND c.title = N'Аналитика данных' AND ei1.progress_percent = 100.0;
-GO
-
+SELECT 
+    l1.id AS IdFirst, l1.title AS First, CONCAT(N'Lesson', l1.id) AS [first image name],
+    c.id AS IdSecond, c.title AS Second, CONCAT(N'Course', c.id) AS [second image name],
+    l2.title AS NextLesson, nl.step_order AS StepOrder
+FROM dbo.Lesson AS l1, dbo.NextLesson AS nl, dbo.Lesson AS l2, dbo.BelongsTo AS bt, dbo.Course AS c
+WHERE MATCH(l1-(nl)->l2-(bt)->c) AND l1.topic = N'Запросы';
 --6
 WITH PathCTE AS (
     SELECT
